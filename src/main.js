@@ -153,7 +153,7 @@ let money = 0;
 let unlockIndex = 0;
 let pad = null, padLabel = null, padSpend = 0, savedPadPaid = 0;
 const helpers = [];
-let fastOvens = false, bigBasket = false;
+let fastOvens = false;
 const up = { oven: 0, price: 0, carry: 0, speed: 0 };
 let lastSeen = 0;
 let tutoStep = 0;
@@ -176,7 +176,6 @@ const unlocks = [
   { title: 'counter', price: P(100), x: 2.6, z: 0.3, ghost: [['counter', at(2.6), at(-1.0)]], apply: (i) => addCounter(2.6, i) },
   { title: 'helper', price: P(200), x: 4.9, z: 2.6, apply: (i) => addHelper(4.9, 2.6, i, 'mitron') },
   { title: 'oven', price: P(320), x: 4.0, z: 3.65, ghost: ovenGhost(4.0), apply: (i) => addOven(4.0, 6.0, i) },
-  { title: 'basket', price: P(450), x: 4.9, z: 2.6, apply: (i) => biggerBasket(i) },
 
   { title: 'fournil', price: P(650), x: -1.8, z: 5.3, apply: (i) => openArea('fournil', i) },
   { title: 'petrin', price: P(750), x: -4.4, z: 9.9, ...MACH('petrin', -4.4, 12.4) },
@@ -221,7 +220,7 @@ function addTable(x, z, instant) {
 }
 function openArea(name, instant) {
   World.openArea(name, instant);
-  if (name === 'fournil') trashes.push(new TrashBin(root, at(-4.65), at(9.3), at(-5.45), at(9.3)));
+  if (name === 'fournil') trashes.push(new TrashBin(root, at(-4.65), at(8.4), at(-5.45), at(8.4)));
   if (name === 'terrace') trashes.push(new TrashBin(root, at(7.0), at(-2.4), at(7.0), at(-3.1)));
   still(trashes[trashes.length - 1].root);
   shadowsAt += 300;
@@ -269,11 +268,6 @@ function addCashier(ci) {
   c.cashier = ch;
   staff.push(ch);
 }
-function biggerBasket(instant) {
-  bigBasket = true;
-  applyStats();
-  if (!instant) confetti(player.pos.x, 1.6, player.pos.z);
-}
 function fasterOvens(instant) {
   fastOvens = true;
   if (!instant) for (const o of ovens) confetti(o.root.position.x, 2.6, o.root.position.z);
@@ -286,8 +280,8 @@ const ovenSpeed = () => (1 / Math.pow(0.88, up.oven)) * (fastOvens ? 1.6 : 1) * 
 function applyStats() {
   const sp = 1 + 0.07 * up.speed;
   player.speed = 5.2 * sp;
-  player.carry.capacity = (bigBasket ? 9 : 6) + up.carry;
-  for (const h of helpers) { h.ch.speed = 3.6 * sp; h.ch.carry.capacity = (bigBasket ? 6 : 4) + up.carry; }
+  player.carry.capacity = 6 + up.carry;
+  for (const h of helpers) { h.ch.speed = 3.6 * sp; h.ch.carry.capacity = player.carry.capacity; }
 }
 function upgradeList() {
   return UPGRADES.map((u) => {
@@ -749,7 +743,7 @@ function updateConfetti(dt) {
 let restarting = false;
 function save() {
   if (params.has('debug') || restarting) return;
-  CG.setItem(SAVE_KEY, JSON.stringify({ money, unlockIndex, padPaid: pad ? pad.paid : 0, sound: audio.on, lang: savedLang, up, last: Date.now(), xp, level, stats, missions, skins, skin, prestige, music: audio.musicOn }));
+  CG.setItem(SAVE_KEY, JSON.stringify({ v: 2, money, unlockIndex, padPaid: pad ? pad.paid : 0, sound: audio.on, lang: savedLang, up, last: Date.now(), xp, level, stats, missions, skins, skin, prestige, music: audio.musicOn }));
 }
 const params = new URLSearchParams(location.search);
 function load() {
@@ -777,7 +771,9 @@ function load() {
   prestige = data.prestige | 0;
   if (data.music === false) audio.setMusic(false);
   lastSeen = +data.last || 0;
-  const u = Math.max(0, Math.min(unlocks.length, data.unlockIndex | 0));
+  let saved = data.unlockIndex | 0;
+  if (!data.v && saved > 4) saved--;
+  const u = Math.max(0, Math.min(unlocks.length, saved));
   for (let i = 0; i < u; i++) unlocks[i].apply(true);
   unlockIndex = u;
   savedPadPaid = data.padPaid | 0;
